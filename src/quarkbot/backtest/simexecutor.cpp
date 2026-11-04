@@ -111,9 +111,22 @@ namespace quarkbot {
             return ;
         }
         if (!validate_order_replace(aord, *found)) return;
-        
 
-        set_order_status(found->ord, {OrderStatus::replaced});        
+        //the replacement continues the replaced order: as OrderQty of a FIX
+        //replace, its quantity is the total of the chain, so what the replaced
+        //order has executed counts towards it and its fill stats start there
+        aord.calcs = found->calcs;
+
+        set_order_status(found->ord, {OrderStatus::replaced});
+        if (aord.calcs.filled != 0) set_order_status(aord.ord, OrderInternalData::Update{aord.calcs});
+
+        //reduced to what has already been executed: nothing is left (FIX: an
+        //order reduced to CumQty or below is filled)
+        if (aord.calcs.filled >= aord.ord->get_parameters().quantity) {
+            set_order_status(aord.ord, {OrderStatus::filled});
+            _active_orders.erase(found);
+            return;
+        }
 
         if (admit_order(aord) || match_on_placement(aord) || finish_if_cannot_rest(aord)) {
             _active_orders.erase(found);
