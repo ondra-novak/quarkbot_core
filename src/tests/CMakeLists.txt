@@ -42,6 +42,7 @@ set(BASIC_TESTS
     storage_dump_test.cpp
     thread_executor.cpp
     simple_ini.cpp
+    position_test.cpp
 )
 
 

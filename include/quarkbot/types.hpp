@@ -91,19 +91,24 @@ struct ContractInfo {
     Decimal calc_pnl(Decimal open_price, Decimal close_price, Decimal amount) const {
         open_price *= tick_scale;
         close_price *= tick_scale;
-        if (type == InstrumentType::spot || type == InstrumentType::contract) {
+        if (type == InstrumentType::spot || type == InstrumentType::margin || type == InstrumentType::contract) {
             return (close_price - open_price) * amount * multiplier;
         } else if (type == InstrumentType::inverse_contract && amount) {
             return (reciprocal(open_price) - reciprocal(close_price)) * amount * multiplier;
         }
         return {};
     }
+    ///Calculate average entry price after adding new_amount at new_fill_price to cur_amount at open_price
+    /**
+     * Prices are in exchange units (tick_scale is not applied - it cancels out
+     * in both formulas, and the result is fed back as open_price to calc_pnl,
+     * which applies it). Inverse contracts use the harmonic mean, because their
+     * pnl is linear in 1/price.
+     */
     Decimal calc_average_price(Decimal open_price, Decimal new_fill_price, Decimal cur_amount, Decimal new_amount) const {
-        open_price *= tick_scale;
-        new_fill_price *= tick_scale;
         auto total = cur_amount+new_amount;
         if (type == InstrumentType::inverse_contract) {
-            return reciprocal(reciprocal(open_price) * cur_amount + reciprocal(new_fill_price)*new_amount)/total;
+            return total / (cur_amount / open_price + new_amount / new_fill_price);
         } else {
             return (open_price * cur_amount +new_fill_price *new_amount)/total;
         }
@@ -249,27 +254,38 @@ struct Position {
     Decimal update(const Fill &fill, const ContractInfo &contract) {
         return update(fill.side,fill.price, fill.quantity, contract);
     }
+    ///Apply a fill to the position
+    /**
+     * @return realized pnl of the part of the position the fill closed (0 when
+     * the fill opens or increases the position)
+     */
     Decimal update(Side s, Decimal price, Decimal quantity, const ContractInfo &contract) {
-        if (s == Side::undetermined) {
+        if (s == Side::undetermined || quantity <= 0) return 0;
+        if (side == Side::undetermined || amount <= 0) {
+            side = s;
             amount = quantity;
             open_price = price;
-            side = s;
             return 0;
         }
         if (side == s) {
-            open_price = contract.calc_average_price(open_price, price,amount, quantity);
+            open_price = contract.calc_average_price(open_price, price, amount, quantity);
+            amount += quantity;
             return 0;
-        } 
+        }
 
-        Decimal closing = std::max(amount, quantity);
+        Decimal closing = std::min(amount, quantity);
         Decimal pnl = contract.calc_pnl(open_price, price, closing) * static_cast<int>(side);
         if (closing < quantity) {
+            //reversal - the rest of the fill opens a position on the other side
             open_price = price;
             side = s;
-            amount = quantity - closing;            
+            amount = quantity - closing;
         } else {
-            side = Side::undetermined;
-            open_price = amount = 0;
+            amount -= closing;
+            if (amount <= 0) {
+                side = Side::undetermined;
+                open_price = amount = 0;
+            }
         }
         return pnl;
     }
