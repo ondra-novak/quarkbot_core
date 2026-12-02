@@ -139,7 +139,9 @@ be recreated. It replaces `SimExecutor::AuctionState`.
 ### State per instrument
 
 - `seen_auction`: the instrument has had at least one auction event, indicative
-  or trade. Until then, auction orders are rejected with `not_tradable`.
+  or trade. Until then the auction schedule is unknown (see `check_auction_order`).
+- `continuous_seen` (kept only while `!seen_auction`): a continuous trade has
+  arrived, which proves a continuous phase with the closing auction still ahead.
 - `phase`: one of `continuous`, `call(T)` or `closed`.
 - `opening_done`: today's opening auction is over, whether it happened or not.
   After it, `ato` is rejected with `too_late`.
@@ -155,7 +157,7 @@ be recreated. It replaces `SimExecutor::AuctionState`.
 | indicative `Auction(T)` | T = unknown | none | none |
 | indicative `Auction(opening)` | phase `closed` | new day (`opening_done = false`, `close_timeout_started = false`), → `call(opening)` | none |
 | indicative `Auction(opening)` | `opening_done` | none (today's opening is over) | none |
-| indicative `Auction(T)` | otherwise | → `call(T)` | for T = closing, the first time today: start the closing timeout |
+| indicative `Auction(T)` | otherwise | → `call(T)`; for T = closing also `opening_done` | for T = closing, the first time today: start the closing timeout |
 | auction `Trade(T)` | not a duplicate (see below) | opening → `continuous` + `opening_done`; closing → `closed`; intraday/unscheduled → `continuous`. An opening trade in `closed` first starts a new day. An intraday/unscheduled trade in `closed` (a halt over the close reopened by a reopening print) first starts a new day with `opening_done = true`. | `uncross(T)`, then `finish(T)`, and for closing also `close_day`. For an intraday/unscheduled trade in `closed`, `finish(opening)` instead, which also covers `crossing` and expires the `ato` orders that waited overnight |
 | auction `Trade(T)` | duplicate | handled as a continuous trade (rows below) | as for a continuous trade |
 | continuous `Trade` | phase `call(opening / intraday / unscheduled)` | the auction did not happen → `continuous`; for opening set `opening_done` | `finish(T)` (expire the auction orders for T) |
@@ -193,7 +195,11 @@ machine handles as a continuous trade.
   matched neither against quotes nor against trades.
 - `check_auction_order(name, tif)` returns either a rejection reason or
   "rest". It takes over today's validation from `match_order(Quote)`:
-  - `not_tradable` when `!seen_auction`,
+  - when `!seen_auction` (schedule unknown, typically no indicative data):
+    `ato` rests (if the close comes before an opening, `close_day` rejects it
+    with `too_late`), `atc` rests once `continuous_seen` and is `not_tradable`
+    before that, `crossing` is `not_tradable`. Simulating only the auctions
+    without continuous trades requires indicative data,
   - when `closed`: `ato` and `crossing` rest for the next day's opening
     auction, and `atc` is `too_late`. Without indicative data (Algoseek,
     IQFeed) the next day starts directly with the opening print, so the
@@ -246,8 +252,9 @@ phase and did not take part in the uncross keep maker-at-limit pricing.
 - An auction-TIF order valid for T that is fully filled becomes `filled`. Any
   unfilled remainder (including zero fill) becomes `expired`.
 - Regular orders stay active, possibly partially filled.
-- For closing, `close_day` follows. It is unchanged: it expires everything
-  except `gtc`.
+- For closing, `close_day` follows. It expires everything except `gtc`; an
+  `ato` still waiting at the close is rejected with `too_late` instead of
+  `expired`, because it was placed after that day's opening.
 
 ### Other events
 

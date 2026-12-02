@@ -405,13 +405,83 @@ static void test_no_auctions() {
     };
     sc.orders = {
         buy("ato_mkt", OrderType::market, 1_dec, TimeInForce::ato),
+        buy("atc_mkt", OrderType::market, 1_dec, TimeInForce::atc),
         buy("gtc_lim", OrderType::limit, 1_dec, TimeInForce::gtc, 102_dec),
     };
     auto out = run(sc);
 
+    //ato may wait for an opening even when nothing is known
     check_fills(out, "ato_mkt", {});
-    CHECK(get(out, "ato_mkt").reason == OrderRejectionReason::not_tradable);
+    CHECK(!get(out, "ato_mkt").terminated());
+    //no continuous trade seen - nothing proves the closing auction is ahead
+    check_fills(out, "atc_mkt", {});
+    CHECK(get(out, "atc_mkt").reason == OrderRejectionReason::not_tradable);
     check_fills(out, "gtc_lim", {{101_dec, 1_dec}});
+}
+
+///nothing known about auctions, but continuous trades: closing a position in
+///the closing auction works without indicative data
+static void test_unknown_atc_after_continuous() {
+    std::cout << "--- test_unknown_atc_after_continuous" << std::endl;
+    Scenario sc;
+    sc.events = {
+        {0s,  trade(100_dec, 5_dec)},                                      //continuous
+        {1s,  quote(100_dec, 101_dec)},                                    //orders placed
+        {5s,  trade(101_dec, 5_dec)},                                      //continuous
+        {20s, trade(100_dec, 50_dec, TradeQualifier::closing_auction)},
+        {30s, quote(100_dec, 101_dec)},                                    //closed
+    };
+    sc.orders = {
+        sell("atc_mkt", OrderType::market, 3_dec, TimeInForce::atc),
+        buy("atc_lim", OrderType::limit, 1_dec, TimeInForce::atc, 105_dec),
+        buy("ato_mkt", OrderType::market, 1_dec, TimeInForce::ato),
+    };
+    auto out = run(sc);
+
+    check_fills(out, "atc_mkt", {{100_dec, 3_dec}});
+    CHECK(get(out, "atc_mkt").status == OrderStatus::filled);
+    //not matched by the continuous trade at 101
+    check_fills(out, "atc_lim", {{100_dec, 1_dec}});
+    CHECK(get(out, "atc_lim").status == OrderStatus::filled);
+    //the close came before any opening - placed in the middle of the day
+    check_fills(out, "ato_mkt", {});
+    CHECK(get(out, "ato_mkt").reason == OrderRejectionReason::too_late);
+}
+
+///nothing known about auctions: ato placed before the opening print takes part
+static void test_unknown_ato_at_opening() {
+    std::cout << "--- test_unknown_ato_at_opening" << std::endl;
+    Scenario sc;
+    sc.events = {
+        {0s,  quote(100_dec, 101_dec)},                                    //orders placed
+        {10s, trade(100_dec, 5_dec, TradeQualifier::opening_auction)},
+        {11s, quote(100_dec, 101_dec)},
+    };
+    sc.orders = {
+        buy("ato_mkt", OrderType::market, 2_dec, TimeInForce::ato),
+    };
+    auto out = run(sc);
+
+    check_fills(out, "ato_mkt", {{100_dec, 2_dec}});
+    CHECK(get(out, "ato_mkt").status == OrderStatus::filled);
+}
+
+///an ato resting through the closing timeout is too late as well
+static void test_unknown_ato_closing_timeout() {
+    std::cout << "--- test_unknown_ato_closing_timeout" << std::endl;
+    Scenario sc;
+    sc.events = {
+        {0s,    quote(100_dec, 101_dec)},                                  //orders placed
+        {10s,   indicative(AuctionType::closing, 100_dec)},
+        {31min, quote(100_dec, 101_dec)},                                  //after the timeout
+    };
+    sc.orders = {
+        buy("ato_mkt", OrderType::market, 1_dec, TimeInForce::ato),
+    };
+    auto out = run(sc);
+
+    check_fills(out, "ato_mkt", {});
+    CHECK(get(out, "ato_mkt").reason == OrderRejectionReason::too_late);
 }
 
 ///auction orders placed while the day is closed wait overnight; when the next
@@ -462,6 +532,9 @@ static void test_unscheduled_after_close() {
 }
 
 int main() {
+    test_unknown_atc_after_continuous();
+    test_unknown_ato_at_opening();
+    test_unknown_ato_closing_timeout();
     test_opening_without_indicative();
     test_call_phase();
     test_opening_did_not_happen();

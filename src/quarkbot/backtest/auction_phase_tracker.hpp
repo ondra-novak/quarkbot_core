@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace quarkbot {
 
@@ -20,7 +21,10 @@ namespace quarkbot {
  * through a weak_ptr and can be recreated, while the name is the stable identity.
  *
  * An instrument is stored only once it had an auction event (indicative or
- * trade). Until then it trades continuously and auction orders are rejected.
+ * trade). Until then it trades continuously and the auction schedule is not
+ * known: ato may rest anytime (it waits for an opening, and the close rejects
+ * it as too late), atc may rest once a continuous trade proved a continuous
+ * phase (the closing auction is then still ahead), crossing is rejected.
  *
  * Input data is assumed clean: no pre-market, no after-market and no trades
  * during an auction call phase.
@@ -90,6 +94,8 @@ protected:
     };
 
     std::unordered_map<std::string, State> _states;
+    ///instruments not in _states that already had a continuous trade
+    std::unordered_set<std::string> _continuous_seen;
 
     static void new_day(State &st);
     ///leave the call phase of the given auction (a call phase of another auction is kept)

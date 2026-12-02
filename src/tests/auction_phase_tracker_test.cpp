@@ -23,13 +23,32 @@ static void test_unknown_instrument() {
     CHECK(tr.can_match_continuous(X));
     CHECK(!tr.is_closed(X));
     CHECK(tr.phase(X) == Phase::continuous);
-    CHECK(tr.check_auction_order(X, TimeInForce::ato) == OrderRejectionReason::not_tradable);
+    //ato may rest anytime - it is rejected by the close if no opening comes first
+    CHECK(!tr.check_auction_order(X, TimeInForce::ato).has_value());
+    //atc needs a continuous phase first - nothing is known yet
     CHECK(tr.check_auction_order(X, TimeInForce::atc) == OrderRejectionReason::not_tradable);
     CHECK(tr.check_auction_order(X, TimeInForce::crossing) == OrderRejectionReason::not_tradable);
     CHECK(no_action(tr.on_trade(X, TradeQualifier::continuous, t0)));
-    //a continuous trade alone never makes the instrument an auction instrument
-    CHECK(tr.check_auction_order(X, TimeInForce::atc) == OrderRejectionReason::not_tradable);
+    //a continuous trade does not make the instrument an auction instrument...
+    CHECK(tr.phase(X) == Phase::continuous);
+    CHECK(tr.can_match_continuous(X));
+    //...but it proves a continuous phase, so the closing auction is still ahead
+    CHECK(!tr.check_auction_order(X, TimeInForce::atc).has_value());
+    CHECK(!tr.check_auction_order(X, TimeInForce::ato).has_value());
+    CHECK(tr.check_auction_order(X, TimeInForce::crossing) == OrderRejectionReason::not_tradable);
     CHECK(no_action(tr.on_close_timeout(X)));
+}
+
+static void test_closing_call_rejects_ato() {
+    std::cout << "--- test_closing_call_rejects_ato" << std::endl;
+    AuctionPhaseTracker tr;
+    tr.on_indicative(X, AuctionType::closing);
+    //the opening of this day is certainly over
+    CHECK(tr.check_auction_order(X, TimeInForce::ato) == OrderRejectionReason::too_late);
+    CHECK(!tr.check_auction_order(X, TimeInForce::atc).has_value());
+    tr.on_trade(X, TradeQualifier::closing_auction, t0);
+    //after the close ato rests for the next opening again
+    CHECK(!tr.check_auction_order(X, TimeInForce::ato).has_value());
 }
 
 static void test_indicative_unknown_ignored() {
@@ -293,5 +312,6 @@ int main() {
     test_intraday_call_without_trade();
     test_intraday_trade_keeps_closing_call();
     test_instruments_independent();
+    test_closing_call_rejects_ato();
     return 0;
 }

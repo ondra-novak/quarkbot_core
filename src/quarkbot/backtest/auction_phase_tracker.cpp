@@ -58,6 +58,8 @@ AuctionPhaseTracker::Actions AuctionPhaseTracker::on_indicative(const std::strin
     if (type == AuctionType::opening && st.opening_done) return a;
     st.phase = Phase::call;
     st.call_type = type;
+    //the closing call proves the opening of this day is over
+    if (type == AuctionType::closing) st.opening_done = true;
     if (type == AuctionType::closing && !st.close_timeout_started) {
         //without a closing trade the indicative stream simply stops and it
         //stays quiet until the next day - the timeout closes the day then
@@ -70,7 +72,10 @@ AuctionPhaseTracker::Actions AuctionPhaseTracker::on_indicative(const std::strin
 AuctionPhaseTracker::Actions AuctionPhaseTracker::on_trade(const std::string &name, TradeQualifier qualifier, Timestamp time) {
     if (!is_auction_trade(qualifier)) {
         auto iter = _states.find(name);
-        if (iter == _states.end()) return {};
+        if (iter == _states.end()) {
+            _continuous_seen.insert(name);
+            return {};
+        }
         return continuous_trade(iter->second);
     }
 
@@ -156,8 +161,19 @@ bool AuctionPhaseTracker::is_closed(const std::string &name) const {
 
 std::optional<OrderRejectionReason> AuctionPhaseTracker::check_auction_order(const std::string &name, TimeInForce tif) const {
     auto iter = _states.find(name);
-    //no auction seen yet - the instrument is not known to have auctions
-    if (iter == _states.end()) return OrderRejectionReason::not_tradable;
+    if (iter == _states.end()) {
+        //no auction seen yet - the schedule is not known
+        switch (tif) {
+            //waits for an opening; if the close comes first, close_day
+            //rejects it as too late
+            case TimeInForce::ato: return std::nullopt;
+            //a continuous phase was seen, so the closing auction is ahead
+            case TimeInForce::atc:
+                if (_continuous_seen.contains(name)) return std::nullopt;
+                return OrderRejectionReason::not_tradable;
+            default: return OrderRejectionReason::not_tradable;
+        }
+    }
     const State &st = iter->second;
     if (st.phase == Phase::closed) {
         //without indicative data the next day starts directly with the opening

@@ -513,7 +513,10 @@ namespace quarkbot {
             if (ord.instrument == instrument) {
                 const auto &params = ord.ord->get_parameters();
                 if (params.time_in_force != TimeInForce::gtc) {
-                    set_order_status(ord.ord, OrderRejectionReason::expired);
+                    //an ato still waiting at the close was placed after this
+                    //day's opening (unknown schedule) - it was too late
+                    set_order_status(ord.ord, params.time_in_force == TimeInForce::ato
+                            ? OrderRejectionReason::too_late : OrderRejectionReason::expired);
                     return true;
                 }
             }
