@@ -1,7 +1,6 @@
 #pragma once
 
 #include "abstract/ihistory.hpp"
-#include "quarkbot/market_instrument.hpp"
 #include "quarkbot/stream/history.hpp"
 #include "utils/wrapper.hpp"
 namespace quarkbot {

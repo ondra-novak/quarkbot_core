@@ -94,8 +94,19 @@ struct HistoryCSVSourceConfig {
             std::chrono::year_month_day start_date,
             std::chrono::year_month_day end_date,
             std::chrono::hh_mm_ss<std::chrono::seconds> start_time,
+            std::chrono::hh_mm_ss<std::chrono::seconds> end_time,
+            std::size_t limit,
             Timestamp backtest_cut_time);
 
+
+    ///old interface
+    std::shared_ptr<IEventStreamBase> get_stream(
+            const std::string &symbol,
+            std::size_t type_hash,
+            std::chrono::year_month_day start_date,
+            std::chrono::year_month_day end_date,
+            std::chrono::hh_mm_ss<std::chrono::seconds> start_time,
+            Timestamp backtest_cut_time);
 
 
 };
@@ -117,7 +128,7 @@ inline BacktestHistorySource create_csv_history_source(HistoryCSVSourceConfig co
             if (!instr) return {};
             if (query.interval != config.interval) return {};
             const auto &info = instr->get_info();
-            return config.get_stream(info.name, class_hash, query.start_date, query.end_date, query.start_time , sim_time);
+            return config.get_stream(info.name, class_hash, query.start_date, query.end_date, query.start_time, query.end_time, query.limit , sim_time);
         };
 
     }

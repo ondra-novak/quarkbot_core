@@ -3,6 +3,7 @@
 #include "../decimal.hpp"
 #include "closedbar.hpp"
 #include <chrono>
+#include <limits>
 #include <string_view>
 namespace quarkbot {
 
@@ -28,18 +29,22 @@ struct HistoryDataRequest {
     static constexpr Interval interval_year = interval_day*365;
 
 
-    ///start day - this is mandatory - specifies start day at 00:00:00 can be in UTC or local zone depends on instrument
+    ///start day - this is mandatory (instrument timezone)
     std::chrono::year_month_day start_date;
-    ///end day - this is mandatory - specifies end day at 23:59:59 can be in UTC or local zone depends on instrument
+    ///end day - this is mandatory  (instrument timezone)
     std::chrono::year_month_day end_date;   
+    ///start time - offset from midnight of start day (optional, instument timezone) - only for intraday intervals, can be ignored when reading day data
+    std::chrono::hh_mm_ss<std::chrono::seconds> start_time = {};
+    ///end time - offset from midnight of start day (optional, instument timezone) - only for intraday intervals, can be ignored when reading day data
+    std::chrono::hh_mm_ss<std::chrono::seconds> end_time = std::chrono::hh_mm_ss<std::chrono::seconds>(std::chrono::seconds(24*60*60));
     ///interval in seconds - check whether source supports this interval
     Interval interval = interval_undefined;
+    ///count of items returned - just hint -  implementation depended
+    std::size_t limit = std::numeric_limits<std::size_t>::max();
     ///source specification = depends on adapter, optional
     std::string_view source = {};
     ///specify true, if you need adjusted data - can be ignored by the adapter if such type of data are not available for the request
     bool adjusted = true;
-    ///start time - offset from midnight of start day (optional)
-    std::chrono::hh_mm_ss<std::chrono::seconds> start_time = {};
     
 
 };
