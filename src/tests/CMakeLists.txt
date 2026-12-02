@@ -42,6 +42,7 @@ set(BASIC_TESTS
     storage_dump_test.cpp
     thread_executor.cpp
     simple_ini.cpp
+    position_test.cpp
 )
 
 
@@ -64,6 +65,11 @@ endforeach()
 add_executable(test_sim_order_type_math sim_order_type_math.cpp)
 target_link_libraries(test_sim_order_type_math PRIVATE quarkbot::sdk quarkbot::backtest)
 add_test(NAME "tests/sim_order_type_math" COMMAND test_sim_order_type_math)
+
+# --- replace continues the replaced order (quantity is the chain's total) ---
+add_executable(test_sim_replace sim_replace_test.cpp)
+target_link_libraries(test_sim_replace PRIVATE quarkbot::sdk quarkbot::backtest)
+add_test(NAME "tests/sim_replace_test" COMMAND test_sim_replace)
 
 # --- fixture plugin + test for the shared object module loader (somodule.hpp) ---
 
