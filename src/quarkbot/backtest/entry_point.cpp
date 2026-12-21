@@ -111,7 +111,11 @@ namespace quarkbot {
 
         try {
             auto simcfg = params.json_report?cfg.configure_simulation_no_report():cfg.configure_simulation();
-            BacktestEnv bt("backtest-account", cfg.configure_wallet(), configure_instruments(params.backtest_config), simcfg);
+            BacktestEnv bt("backtest-account", 
+                cfg.configure_wallet(),
+                 configure_instruments(params.backtest_config),
+                  simcfg,
+                  params.create_exchange? params.create_exchange(cfg.as_config()) : nullptr);
             auto [data_source, hist_source] = configure_datasources(params.backtest_config);                        
 
             bt.set_history_source(std::move(hist_source));

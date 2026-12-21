@@ -40,7 +40,8 @@ struct BacktestStartParams {
     */
     std::optional<BacktestJsonReportSetup> json_report = {};
 
-
+    ///function to create custom exchange instance. If not set, default SimExchange is used.
+    std::function<std::shared_ptr<SimExchange>(const BacktestConfig::Config &)> create_exchange = {};
 
     
 };

@@ -2,6 +2,7 @@
 #include "basic_coro/sync_await.hpp"
 #include "quarkbot/backtest/debugger.hpp"
 #include "quarkbot/backtest/ibacktest_debugger.hpp"
+#include "quarkbot/backtest/simexchange.hpp"
 #include "quarkbot/config.hpp"
 #include "quarkbot/context.hpp"
 #include "quarkbot/exchange.hpp"
@@ -43,8 +44,11 @@ public:
     BacktestEnv(std::string_view account_name,
             std::span<const WalletInitItem> wallet,
             std::span<const InstrumentDescription> instruments,
-            const SimulationParams &sim_params
+            const SimulationParams &sim_params,
+            std::shared_ptr<SimExchange> exchange = {}
         );
+
+    
 
     ///add strategy to the backtest environment and run it
     /**

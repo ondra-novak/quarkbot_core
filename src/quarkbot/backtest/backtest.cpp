@@ -126,12 +126,13 @@ namespace quarkbot {
 BacktestEnv::BacktestEnv(std::string_view account_name,
             std::span<const WalletInitItem> wallet,
             std::span<const InstrumentDescription> instruments,
-            const SimulationParams &sim_params)
+            const SimulationParams &sim_params,
+            std::shared_ptr<SimExchange> exchange)
         :_worker(nullptr), _exchange(nullptr) ,_account(nullptr)
         {
     
         auto wrk = BacktestExecutor::create();
-        auto ex = std::make_shared<SimExchange>();
+        auto ex = exchange? exchange : std::make_shared<SimExchange>();
         ex->stop_on(stop_src.get_token());
         auto acc = ex->create_account(std::string(account_name), wallet);
         for (auto &info: instruments) {
