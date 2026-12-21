@@ -112,19 +112,20 @@ namespace quarkbot {
 
     */
 
+        /// Optional log level for enabling trace logging within the Async class - also specifies the log level for coroutine creation and resumption events
+    /**
+        The flag must be set before any Async coroutines are created if trace logging is desired. By enabling this flag, 
+        a small stub will be inserted into the coroutine's resume function to log trace messages whenever the coroutine is resumed.
+        @note NOT MT SAFE - it is advised to set this flag at the start of the program before any Async coroutines are created.
+     */
+    inline std::optional<LogLevel> enable_trace_log_level;
+
 
 
     template<typename T>
     class Async : public coro::coroutine<T> {
     public:
 
-    /// Optional log level for enabling trace logging within the Async class - also specifies the log level for coroutine creation and resumption events
-    /**
-        The flag must be set before any Async coroutines are created if trace logging is desired. By enabling this flag, 
-        a small stub will be inserted into the coroutine's resume function to log trace messages whenever the coroutine is resumed.
-        @note NOT MT SAFE - it is advised to set this flag at the start of the program before any Async coroutines are created.
-     */
-    static std::optional<LogLevel> enable_trace_log_level;
 
     class promise_type: public coro::coroutine<T>::promise_type {
         public:            
@@ -199,7 +200,5 @@ namespace quarkbot {
 
     };
 
-    template<typename T>
-    std::optional<LogLevel> Async<T>::enable_trace_log_level = std::nullopt;
-
+ 
 }

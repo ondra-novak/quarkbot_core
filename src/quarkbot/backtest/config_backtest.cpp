@@ -43,7 +43,7 @@ namespace quarkbot {
         }
         log_set_level(log_level);
         if (trace_tasks) {
-            Async<void>::enable_trace_log_level = log_level;
+            enable_trace_log_level = log_level;
         }
         //configure logging based on log_level and log_file
     }
