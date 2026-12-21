@@ -118,6 +118,14 @@ namespace quarkbot {
     class Async : public coro::coroutine<T> {
     public:
 
+    /// Optional log level for enabling trace logging within the Async class - also specifies the log level for coroutine creation and resumption events
+    /**
+        The flag must be set before any Async coroutines are created if trace logging is desired. By enabling this flag, 
+        a small stub will be inserted into the coroutine's resume function to log trace messages whenever the coroutine is resumed.
+        @note NOT MT SAFE - it is advised to set this flag at the start of the program before any Async coroutines are created.
+     */
+    static std::optional<LogLevel> enable_trace_log_level;
+
     class promise_type: public coro::coroutine<T>::promise_type {
         public:            
             Logger::Location coro_location;            
@@ -128,13 +136,16 @@ namespace quarkbot {
             
             void (*old_resume)(std::coroutine_handle<promise_type>) = nullptr;
 
+            promise_type() = default;
            
 
             static void debug_traced_resume(std::coroutine_handle<promise_type> h) {
                 auto &me = h.promise();
-                logOutputCB(LogLevel::trace, [&]{
-                    return std::pair(me.coro_location,std::format("Fragment is running: {}",me.coro_location.function));
-                });
+                if (enable_trace_log_level.has_value() ) {
+                    logOutputCB(enable_trace_log_level.value(), [&]{
+                        return std::pair(me.coro_location,std::format("Fragment is running: {}",me.coro_location.function));
+                    });
+                }
                 me.old_resume(h);
             }
 
@@ -142,20 +153,24 @@ namespace quarkbot {
 
             std::suspend_always initial_suspend(std::source_location loc = std::source_location::current())  noexcept {
                 this->coro_location = Logger::from(loc);
-                logOutputCB(LogLevel::trace,  [&]{
-                    auto h = std::coroutine_handle<promise_type>::from_promise(*this);
-                    auto frame_ptr = reinterpret_cast<void (**)(std::coroutine_handle<promise_type>) >(h.address());
-                    old_resume = *frame_ptr;
-                    *frame_ptr = &debug_traced_resume;
-                    return std::pair(Logger::from(loc),std::format("Fragment created: {}", coro_location.function));
-                });
+                if (enable_trace_log_level.has_value()) {
+                    logOutputCB(enable_trace_log_level.value(),  [&]{
+                        auto h = std::coroutine_handle<promise_type>::from_promise(*this);
+                        auto frame_ptr = reinterpret_cast<void (**)(std::coroutine_handle<promise_type>) >(h.address());
+                        old_resume = *frame_ptr;
+                        *frame_ptr = &debug_traced_resume;
+                        return std::pair(Logger::from(loc),std::format("Fragment created: {}", coro_location.function));                        
+                    });
+                }
                 return {};
             }        
 
             ~promise_type() {
-                logOutputCB(LogLevel::trace, [&]{
-                    return std::pair(coro_location,std::format("Fragment finished: {}", coro_location.function));
-                });
+                if (enable_trace_log_level.has_value()) {
+                    logOutputCB(enable_trace_log_level.value(), [&]{
+                        return std::pair(coro_location,std::format("Fragment finished: {}", coro_location.function));
+                    });
+                }
             }
 
             template<typename _Awt>
@@ -184,5 +199,7 @@ namespace quarkbot {
 
     };
 
+    template<typename T>
+    std::optional<LogLevel> Async<T>::enable_trace_log_level = std::nullopt;
 
 }

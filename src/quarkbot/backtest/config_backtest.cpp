@@ -33,6 +33,7 @@ namespace quarkbot {
     void BacktestConfig::configure_log(std::string_view section) {
         auto log_config = as_config() / section;
         auto log_level = log_config["level"](LogLevel::info);
+        auto trace_tasks = log_config["trace_tasks"](false);
         std::optional<std::filesystem::path> log_file = log_config["file"](std::nullopt);
         
         if (log_file.has_value()) {
@@ -41,6 +42,9 @@ namespace quarkbot {
             log_to_stderr();
         }
         log_set_level(log_level);
+        if (trace_tasks) {
+            Async<void>::enable_trace_log_level = log_level;
+        }
         //configure logging based on log_level and log_file
     }
 
