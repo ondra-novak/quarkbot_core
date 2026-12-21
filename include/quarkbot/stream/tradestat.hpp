@@ -90,18 +90,20 @@ struct TradeStatCounter {
      */
     TradeStatCounter add(const Trade &tr) const {
         bool auction = is_auction_trade(tr.qualifier);
+        auto sz = tr.size;
+        if (sz == 0) sz = 1;    //size 0 is special case of auction or alert trades
         return {
             trades+1,
-            volume + tr.size,
-            buy_volume + (tr.side == Side::buy?tr.size:0),
-            sell_volume + (tr.side == Side::sell?tr.size:0),
+            volume + sz,
+            buy_volume + (tr.side == Side::buy?sz:0),
+            sell_volume + (tr.side == Side::sell?sz:0),
             tr.price,
-            weighted_price_sum+tr.price*tr.size,
-            weighted_price_sq_sum + tr.price*tr.price*tr.size,
+            weighted_price_sum+tr.price*sz,
+            weighted_price_sq_sum + tr.price*tr.price*sz,
             tr.time,
             auctions + (auction?1:0),
-            auction_volume + (auction?tr.size:0),
-            auction_turnover + (auction?tr.price*tr.size:0),
+            auction_volume + (auction?sz:0),
+            auction_turnover + (auction?tr.price*sz:0),
             auction?tr.time:last_auction_time,
             auction?to_auction_type(tr.qualifier):last_auction_type};
 

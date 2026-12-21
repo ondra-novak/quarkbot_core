@@ -31,6 +31,11 @@ std::shared_ptr<IEventStreamBase> SimExchange::subscribe_stream(
     return _streams.subscribe_stream(name, hash, param);
 }
 
+std::shared_ptr<IEventStreamBase> SimExchange::subscribe_stream(
+        std::shared_ptr<SimTradableInstrument> ,std::size_t , const void *) {
+            return {};        
+}
+
 
 std::shared_ptr<SimInstrument> SimExchange::resolve_instrument(const std::string &name) {
     auto iter = _instrument_names.find(name);

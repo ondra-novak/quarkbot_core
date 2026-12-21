@@ -49,7 +49,7 @@ void SimTradableInstrument::report_price(Decimal price) {
 }
 
 
-std::shared_ptr<IEventStreamBase> SimTradableInstrument::subscribe_stream(std::size_t hash, const void *) {
+std::shared_ptr<IEventStreamBase> SimTradableInstrument::subscribe_stream(std::size_t hash, const void *param) {
      if (hash == class_hash<ExternalFill>) {
         auto s = _liquidation_stream.lock();
         if (s == nullptr) {
@@ -58,7 +58,8 @@ std::shared_ptr<IEventStreamBase> SimTradableInstrument::subscribe_stream(std::s
         }
         return s->create_subscriber();
     }
-    return nullptr;
+    return std::static_pointer_cast<SimExchange>(this->get_instrument()->get_exchange())->subscribe_stream(
+        std::static_pointer_cast<SimTradableInstrument>(shared_from_this()), hash, param);    
 }
 
 
