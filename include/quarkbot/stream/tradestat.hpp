@@ -2,6 +2,7 @@
 
 #include "../types.hpp"
 #include "trade.hpp"
+#include <algorithm>
 
 
 namespace quarkbot {
@@ -90,8 +91,7 @@ struct TradeStatCounter {
      */
     TradeStatCounter add(const Trade &tr) const {
         bool auction = is_auction_trade(tr.qualifier);
-        auto sz = tr.size;
-        if (sz == 0) sz = 1;    //size 0 is special case of auction or alert trades
+        auto sz = std::max<Decimal>(tr.size, 1e-10_dec); //to avoid division by zero in VWAP calculations
         return {
             trades+1,
             volume + sz,
